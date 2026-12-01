@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
 import { deleteDB } from 'idb';
-import { afterEach, expect, it, vi } from 'vitest';
+import { render as renderPreact } from 'preact';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import type { Card } from 'deck-schema';
 import { DeckRepository } from '../../src/storage/repository';
@@ -15,14 +16,64 @@ import { createTask } from '../../src/tasks/quickTask';
 import { TaskManager } from '../../src/tasks/TaskManager';
 
 const DATABASE = 'deck-task-manager';
-const repository = new DeckRepository({ databaseName: DATABASE });
+let repository: DeckRepository;
 let mountedView: RenderResult | undefined;
+beforeEach(() => {
+  repository = new DeckRepository({ databaseName: DATABASE });
+});
 afterEach(async () => {
   mountedView?.unmount();
+  mountedView = undefined;
+  vi.useRealTimers();
   vi.restoreAllMocks();
   await repository.close();
   await deleteDB(DATABASE);
 });
+
+it.each([true, false])(
+  'focuses Tasks at its opening commit and preserves subsequent focus (initially open: %s)',
+  async (isInitiallyOpen) => {
+    vi.useFakeTimers();
+    const container = document.createElement('div');
+    document.body.append(container);
+    const manager = (isOpen: boolean) => (
+      <TaskManager
+        isOpen={isOpen}
+        cards={[]}
+        decks={[]}
+        pages={[]}
+        repository={repository}
+        onDataChange={vi.fn()}
+        onEditNote={vi.fn()}
+        onError={vi.fn()}
+        offerUndo={vi.fn()}
+      />
+    );
+    try {
+      renderPreact(manager(isInitiallyOpen), container);
+      const section = container.querySelector<HTMLElement>('section');
+      const input = container.querySelector('input');
+      if (!section || !input) throw new Error('Missing Tasks controls');
+      if (!isInitiallyOpen) {
+        expect(document.activeElement).not.toBe(section);
+        renderPreact(manager(true), container);
+      }
+      expect(document.activeElement).toBe(section);
+      input.focus();
+      await vi.runAllTimersAsync();
+      expect(document.activeElement).toBe(input);
+      renderPreact(manager(true), container);
+      expect(document.activeElement).toBe(input);
+      renderPreact(manager(false), container);
+      expect(document.activeElement).toBe(input);
+      renderPreact(manager(true), container);
+      expect(document.activeElement).toBe(section);
+    } finally {
+      renderPreact(null, container);
+      container.remove();
+    }
+  },
+);
 
 it('keeps failed task input for retry, persists completion and soft deletion, and hides deleted parents', async () => {
   const existing = await createTask(repository, 'Existing task');

@@ -1,5 +1,5 @@
 import { NOTE_MAX_LENGTH, type Card, type Deck, type Page } from 'deck-schema';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { panelStrings as strings } from '../i18n/panelStrings';
 import { Icon } from '../newtab/Icon';
 import type { DeckRepository } from '../storage/repository';
@@ -36,7 +36,7 @@ export function TaskManager({
   const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const managerRef = useRef<HTMLElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isOpen) managerRef.current?.focus();
   }, [isOpen]);
   const tasks = taskRecords(cards, decks, pages);
