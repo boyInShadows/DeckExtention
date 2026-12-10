@@ -22,6 +22,7 @@ async function readPaintTimings(page: Page) {
   const timing = await page.evaluate(() => {
     const paints = performance.getEntriesByType('paint');
     return {
+      paintEntries: paints.map((entry) => entry.toJSON()),
       firstPaintMs:
         paints.find(({ name }) => name === 'first-paint')?.startTime ?? null,
       firstContentfulPaintMs:
