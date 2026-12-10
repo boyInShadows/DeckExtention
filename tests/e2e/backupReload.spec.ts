@@ -15,10 +15,24 @@ import {
 } from '../../packages/schema/src/constants';
 import { launchExtension } from './extension';
 
-for (const field of ['showGoogleSuggestions', 'language'] as const) {
+const olderSettings = [
+  ['showGoogleSuggestions'],
+  ['language'],
+  [
+    'accentColor',
+    'rowDensity',
+    'fontSize',
+    'language',
+    'showAnalogClock',
+    'showWeekNumber',
+  ],
+];
+
+for (const fields of olderSettings) {
+  const field = fields.join(', ');
   test(`reload repairs an older ${field} validator and preserves saved data`, async () => {
     const testInfo = test.info();
-    const { context, worker } = await launchOlderWorker(testInfo, field);
+    const { context, worker } = await launchOlderWorker(testInfo, fields);
     try {
       const page = await context.newPage();
       await page.goto('chrome://newtab/');
@@ -32,9 +46,9 @@ for (const field of ['showGoogleSuggestions', 'language'] as const) {
       expect(JSON.parse(failed.error)).toEqual([
         {
           code: 'unrecognized_keys',
-          keys: [field],
+          keys: fields,
           path: ['settings'],
-          message: `Unrecognized key: "${field}"`,
+          message: `Unrecognized ${fields.length === 1 ? 'key' : 'keys'}: ${fields.map((key) => `"${key}"`).join(', ')}`,
         },
       ]);
       await page.reload();
@@ -53,16 +67,13 @@ for (const field of ['showGoogleSuggestions', 'language'] as const) {
   });
 }
 
-async function launchOlderWorker(
-  testInfo: TestInfo,
-  field: 'showGoogleSuggestions' | 'language',
-) {
+async function launchOlderWorker(testInfo: TestInfo, fields: string[]) {
   const extension = testInfo.outputPath('older-worker');
   await cp(resolve('apps/extension/dist'), extension, { recursive: true });
-  const setting =
-    field === 'language'
-      ? /language:\s*[\w.]+\([^)]*\)\.default\((?:`en`|'en'|"en")\),?/g
-      : /showGoogleSuggestions:\s*\w+\(\)\.default\((?:!0|true)\),?/g;
+  const setting = new RegExp(
+    `(?:${fields.join('|')}):\\s*[\\w.]+\\([^)]*\\)\\.default\\([^)]*\\),?`,
+    'g',
+  );
   const assets = await Promise.all(
     (await readdir(`${extension}/assets`))
       .filter((name) => name.endsWith('.js'))
@@ -76,7 +87,7 @@ async function launchOlderWorker(
   const validator = candidates[0];
   if (!validator) throw new Error('Settings validator chunk not found');
   const { path, current } = validator;
-  expect(current.match(setting)).toHaveLength(1);
+  expect(current.match(setting)).toHaveLength(fields.length);
   await writeFile(path, current.replace(setting, ''));
   const context = await launchExtension(extension);
   try {
@@ -99,7 +110,7 @@ async function launchOlderWorker(
               .backupMaintenanceError?.message,
         ),
       )
-      .toContain(field);
+      .toContain(fields[0]);
     // The old worker keeps its imported validator while new tabs read current files.
     await writeFile(path, current);
     return { context, worker };

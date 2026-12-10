@@ -4,7 +4,7 @@ import {
   backupFailureNotice,
   watchBackupNotices,
 } from '../../src/newtab/pendingNotices';
-import { BACKUP_ERROR_KEY } from 'deck-schema';
+import { BACKUP_ERROR_KEY, SettingsSchema } from 'deck-schema';
 
 const schemaError = JSON.stringify([
   {
@@ -145,11 +145,46 @@ it.each([['language'], ['language', 'showGoogleSuggestions']])(
   },
 );
 
+it.each(Object.keys(SettingsSchema.shape))(
+  'offers reload when an older worker rejects the current setting %s',
+  (key) => {
+    const message = JSON.stringify([
+      { code: 'unrecognized_keys', keys: [key], path: ['settings'] },
+    ]);
+    expect(backupFailureNotice(message).action?.label).toBe('Reload Deck');
+  },
+);
+
+it('offers reload for the exact multi-setting failure reported by the owner', () => {
+  const message = JSON.stringify([
+    {
+      code: 'unrecognized_keys',
+      keys: [
+        'accentColor',
+        'rowDensity',
+        'fontSize',
+        'language',
+        'showAnalogClock',
+        'showWeekNumber',
+      ],
+      path: ['settings'],
+    },
+  ]);
+  expect(backupFailureNotice(message).action?.label).toBe('Reload Deck');
+});
+
 it.each([
   'disk full',
   '[invalid JSON',
   JSON.stringify([
     { code: 'unrecognized_keys', keys: ['unknown'], path: ['settings'] },
+  ]),
+  JSON.stringify([
+    {
+      code: 'unrecognized_keys',
+      keys: ['language', 'unknown'],
+      path: ['settings'],
+    },
   ]),
   JSON.stringify([
     {

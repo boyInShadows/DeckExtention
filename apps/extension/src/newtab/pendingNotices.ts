@@ -4,6 +4,7 @@ import {
   CAPTURE_NOTICE_KEY,
   CaptureNoticeSchema,
   DRAWER_COMMAND_ERROR_KEY,
+  SettingsSchema,
   SETTINGS_NOTICE_KEY,
 } from 'deck-schema';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ const OlderSettingsErrorSchema = z
   .array(
     z.object({
       code: z.literal('unrecognized_keys'),
-      keys: z.array(z.enum(['showGoogleSuggestions', 'language'])).nonempty(),
+      keys: z.array(SettingsSchema.keyof()).nonempty(),
       path: z.tuple([z.literal('settings')]),
     }),
   )
