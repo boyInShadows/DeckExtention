@@ -6,6 +6,7 @@ import {
   type Page,
 } from 'deck-schema';
 import { useState } from 'react';
+import { render as renderPreact } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { panelStrings as strings } from '../../src/i18n/panelStrings';
@@ -168,12 +169,67 @@ function selectedTitles(view: RenderResult): string[] {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   localStorage.clear();
   document.body.replaceChildren();
 });
 
 describe('InboxTriage - list', () => {
+  it.each([true, false])(
+    'focuses at opening commit without delayed focus theft (initially open: %s)',
+    async (isInitiallyOpen) => {
+      vi.useFakeTimers();
+      const container = document.createElement('div');
+      const other = document.createElement('button');
+      document.body.append(container, other);
+      const data: SurfaceData = {
+        cards: CARDS,
+        decks: DECKS,
+        pages: PAGES,
+        defaultDeckId: HOME_ID,
+        settings: SETTINGS_DEFAULTS,
+        repository: fakeRepository(
+          CARDS,
+        ) as unknown as SurfaceData['repository'],
+      };
+      const triage = (isOpen: boolean) => (
+        <InboxTriage
+          isOpen={isOpen}
+          keymap={KEYMAP}
+          data={data}
+          cards={CARDS}
+          decks={DECKS}
+          pages={PAGES}
+          onCardsChange={vi.fn()}
+          onError={vi.fn()}
+        />
+      );
+      try {
+        renderPreact(triage(isInitiallyOpen), container);
+        const list = container.querySelector('ol');
+        if (!list) throw new Error('Missing Inbox list');
+        if (!isInitiallyOpen) {
+          expect(document.activeElement).not.toBe(list);
+          renderPreact(triage(true), container);
+        }
+        expect(document.activeElement).toBe(list);
+        other.focus();
+        await vi.runAllTimersAsync();
+        expect(document.activeElement).toBe(other);
+        renderPreact(triage(true), container);
+        expect(document.activeElement).toBe(other);
+        renderPreact(triage(false), container);
+        expect(document.activeElement).toBe(other);
+        renderPreact(triage(true), container);
+        expect(document.activeElement).toBe(list);
+      } finally {
+        renderPreact(null, container);
+        container.remove();
+        other.remove();
+      }
+    },
+  );
   it('lists the inbox in order, focused, with the hint and note markers', async () => {
     const triage = await renderTriage();
     expect(rowTitles(triage.view)).toEqual([

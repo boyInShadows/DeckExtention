@@ -2,6 +2,7 @@ import type { Card, Deck, Page } from 'deck-schema';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -100,7 +101,9 @@ export function InboxTriage(props: InboxTriageProps) {
   const position = clampIndex(cursor, ids.length);
   const selected = selectionOf(ids, position, anchor);
 
-  useEffect(() => listRef.current?.focus(), []);
+  useLayoutEffect(() => {
+    if (props.isOpen) listRef.current?.focus();
+  }, [props.isOpen]);
   useEffect(() => {
     listRef.current
       ?.querySelector('[data-cursor]')
