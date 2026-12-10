@@ -13,4 +13,10 @@
     inline-size: 100%;
     block-size: 100%;
   }
+
+  /* The global reduced-motion duration must not introduce SVG transitions. */
+  .deck-analog-clock,
+  .deck-analog-clock * {
+    transition-property: none;
+  }
 }

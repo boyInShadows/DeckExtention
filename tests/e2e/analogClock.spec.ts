@@ -251,6 +251,15 @@ for (const theme of ['Day', 'Night']) {
         else await expect(dial).toBeInViewport();
         await expect(dial).toHaveCSS('animation-name', 'none');
         expect(
+          await dial.evaluate((element) =>
+            [element, ...element.querySelectorAll('*')]
+              .filter(
+                (node) => getComputedStyle(node).transitionProperty !== 'none',
+              )
+              .map((node) => node.getAttribute('data-deck')),
+          ),
+        ).toEqual([]);
+        expect(
           await dial.evaluate(
             (element) => element.getAnimations({ subtree: true }).length,
           ),
